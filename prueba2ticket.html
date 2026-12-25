@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="es" class="overflow-x-hidden">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transporte TFR — Control de Pedidos y Tickets</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            tfrNavy: '#001845',
+            tfrNavyDark: '#000E2B',
+            tfrNavyLight: '#0A2A6E',
+            tfrRed: '#D60000',
+            tfrRedDark: '#A80000',
+            tfrSurface: '#F3F5F9'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    .tfr-logo-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+    }
+  </style>
+</head>
+<body class="bg-tfrSurface text-tfrNavyDark font-sans min-h-screen antialiased">
+
+  <!-- SVG DE RESPALDO CON EL EMBLEMA TFR -->
+  <template id="tfr-svg-fallback-template">
+    <svg viewBox="0 0 1200 500" class="w-full h-auto" role="img" aria-label="Transporte Ingeniería y Servicios TFR S.A. de C.V.">
+      <rect width="1200" height="500" fill="#FFFFFF" />
+      <text x="600" y="105" text-anchor="middle" fill="#0B1330" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="66" letter-spacing="10" transform="rotate(-7 600 105)">TRANSPORTE</text>
+      <path d="M 210 340 C 70 295, 110 165, 480 126 C 265 182, 225 276, 695 390 C 420 398, 250 374, 210 340 Z" fill="#C80815" />
+      <path d="M 472 126 C 795 102, 1075 156, 1042 288 C 1026 350, 976 382, 938 378 C 912 375, 916 340, 946 314 C 986 279, 982 212, 875 172 C 765 132, 605 122, 472 126 Z" fill="#0B1330" />
+      <text x="605" y="322" text-anchor="middle" fill="#0B1330" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="188" letter-spacing="12">TFR</text>
+      <polygon points="755,366 764,386 786,386 768,399 775,420 755,407 735,420 742,399 724,386 746,386" fill="#0B1330" />
+      <polygon points="818,354 830,380 858,380 835,397 844,424 818,408 792,424 801,397 778,380 806,380" fill="#0B1330" />
+      <polygon points="894,315 911,352 952,352 919,376 932,415 894,391 856,415 869,376 836,352 877,352" fill="#0B1330" />
+      <text x="605" y="458" text-anchor="middle" fill="#0B1330" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="47" letter-spacing="1.5" transform="rotate(-5 605 458)">INGENIERIA Y SERVICIOS TFR S.A. DE C.V.</text>
+    </svg>
+  </template>
+
+  <!-- PANTALLA DE LOGIN -->
+  <div id="login-screen" class="min-h-screen w-full flex items-center justify-center p-4 bg-gradient-to-br from-tfrNavyDark via-tfrNavy to-tfrNavyLight relative overflow-hidden">
+    <div class="absolute top-0 left-0 right-0 h-2 bg-tfrRed"></div>
+
+    <div class="bg-white rounded-2xl max-w-md w-full min-w-0 p-6 sm:p-8 shadow-2xl border-t-4 border-tfrRed space-y-6 relative z-10">
+      <div class="text-center space-y-2">
+        <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-center shadow-sm w-full">
+          <img
+            data-tfr-logo
+            src="1000375441_2.png"
+            alt="Transporte Ingeniería y Servicios TFR S.A. de C.V."
+            class="tfr-logo-img max-h-36"
+          />
+          <div data-tfr-svg class="hidden w-full"></div>
+        </div>
+        <h1 class="text-lg font-extrabold text-tfrNavy pt-1">Sistema de Despacho y Pedidos</h1>
+        <p class="text-xs text-slate-500">Acceso exclusivo para Mesa de Control y Logística</p>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Usuario</label>
+          <input type="text" id="login-user" required placeholder="Ej. mesacontrol o logistica" class="w-full min-w-0 px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-tfrNavy focus:border-tfrNavy focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Contraseña</label>
+          <input type="password" id="login-pass" required placeholder="••••••••" class="w-full min-w-0 px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-tfrNavy focus:border-tfrNavy focus:outline-none" />
+        </div>
+        <p id="login-error" class="hidden text-xs font-bold text-tfrRed bg-red-50 p-2.5 rounded-lg border border-tfrRed/30"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-tfrRed hover:bg-tfrRedDark text-white font-bold text-sm shadow-md transition">
+          Iniciar Sesión
+        </button>
+      </form>
+
+      <div class="bg-tfrSurface p-3.5 rounded-xl border border-slate-200 text-xs space-y-1.5 text-slate-700">
+        <div class="font-bold text-tfrNavy flex items-center justify-between">
+          <span>Accesos iniciales:</span>
+          <span class="w-2 h-2 rounded-full bg-tfrRed"></span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span><strong>Mesa de Control:</strong> <code class="text-tfrNavy font-bold">mesacontrol</code></span>
+          <span>Clave: <code class="text-tfrRed font-bold">mesa2026</code></span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span><strong>Logística:</strong> <code class="text-tfrNavy font-bold">logistica</code></span>
+          <span>Clave: <code class="text-tfrRed font-bold">log2026</code></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="app-screen" class="hidden w-full min-w-0">
+    <header class="bg-tfrNavy text-white shadow-lg border-b-4 border-tfrRed sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="bg-white px-2.5 py-1.5 rounded-xl shadow-sm border border-tfrRed/40 flex items-center justify-center shrink-0 w-44 sm:w-52">
+            <img
+              data-tfr-logo
+              src="1000375441_2.png"
+              alt="Logo Transporte TFR"
+              class="tfr-logo-img max-h-14"
+            />
+            <span data-tfr-svg class="hidden w-full"></span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-sm md:text-base font-extrabold tracking-wide uppercase">Transporte Ingeniería y Servicios TFR</h1>
+              <span id="role-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider"></span>
+            </div>
+            <p class="text-xs text-blue-200 truncate">Operador en turno: <span id="active-user-name" class="text-white font-semibold"></span></p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openSheetsModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-tfrNavyDark border border-blue-800 hover:bg-tfrNavyLight flex items-center gap-2 transition">
+            <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="status-text">Google Sheets</span>
+          </button>
+
+          <button onclick="syncFromSheets()" id="btn-sync" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+            🔄 Sincronizar
+          </button>
+
+          <button onclick="openUsersModal()" id="btn-manage-users" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-tfrNavyDark border border-blue-800 hover:bg-tfrNavyLight transition">
+            👥 Usuarios
+          </button>
+
+          <button onclick="logout()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-tfrRed hover:bg-tfrRedDark text-white shadow transition">
+            Salir
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 space-y-6 min-w-0">
+
+      <!-- Indicadores -->
+      <section class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-xl border-l-4 border-tfrNavy border border-slate-200 shadow-sm min-w-0">
+          <p class="text-xs font-bold text-slate-500 uppercase">Pedidos Activos</p>
+          <p id="stat-pedidos" class="text-2xl font-extrabold text-tfrNavy mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border-l-4 border-tfrRed border border-slate-200 shadow-sm min-w-0">
+          <p class="text-xs font-bold text-slate-500 uppercase">Tickets Totales</p>
+          <p id="stat-tickets" class="text-2xl font-extrabold text-tfrNavyDark mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border-l-4 border-tfrNavyLight border border-slate-200 shadow-sm min-w-0">
+          <p class="text-xs font-bold text-tfrNavyLight uppercase">En Ruta</p>
+          <p id="stat-ruta" class="text-2xl font-extrabold text-tfrNavyLight mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border-l-4 border-emerald-600 border border-slate-200 shadow-sm min-w-0">
+          <p class="text-xs font-bold text-emerald-700 uppercase">Completados</p>
+          <p id="stat-completados" class="text-2xl font-extrabold text-emerald-700 mt-1">0</p>
+        </div>
+      </section>
+
+      <!-- Barra de Navegación y Acciones por Rol -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-tfrNavy/15 pb-3">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="switchTab('pedidos')" id="tab-pedidos" class="px-4 py-2 rounded-lg text-sm font-bold bg-tfrNavy text-white shadow-sm">
+            📦 Pedidos — Mesa de Control (<span id="count-pedidos">0</span>)
+          </button>
+          <button onclick="switchTab('tickets')" id="tab-tickets" class="px-4 py-2 rounded-lg text-sm font-bold bg-white text-tfrNavy border border-slate-300 hover:bg-slate-50">
+            🎫 Tickets — Logística (<span id="count-tickets">0</span>)
+          </button>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button onclick="openPedidoModal()" id="btn-new-pedido" class="px-4 py-2 rounded-lg text-xs font-bold bg-tfrNavy hover:bg-tfrNavyLight text-white shadow transition">
+            + Nuevo Pedido (Mesa de Control)
+          </button>
+          <button onclick="openTicketModal()" id="btn-new-ticket" class="px-4 py-2 rounded-lg text-xs font-bold bg-tfrRed hover:bg-tfrRedDark text-white shadow transition">
+            + Nuevo Ticket (Logística)
+          </button>
+          <button onclick="exportCSV()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-white border border-tfrNavy/30 hover:bg-tfrNavy/5 text-tfrNavy transition">
+            📥 Excel CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- VISTA PEDIDOS (MESA DE CONTROL) -->
+      <section id="view-pedidos" class="space-y-4">
+        <div id="pedidos-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- VISTA TICKETS (LOGÍSTICA) -->
+      <section id="view-tickets" class="hidden space-y-4">
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex flex-wrap gap-3 shadow-sm">
+          <input type="text" id="search-ticket" oninput="renderTickets()" placeholder="Buscar por ticket, pedido, cliente, unidad, operador o carta porte..." class="flex-1 min-w-[220px] px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-tfrNavy focus:outline-none" />
+          <select id="filter-estatus" onchange="renderTickets()" class="px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white text-tfrNavy font-semibold">
+            <option value="">Todos los estatus</option>
+            <option value="Pendiente">Pendiente</option>
+            <option value="En Ruta">En Ruta</option>
+            <option value="Completado">Completado</option>
+            <option value="Cancelado">Cancelado</option>
+          </select>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto shadow-sm">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-tfrNavy text-white text-xs uppercase tracking-wider">
+                <th class="py-3 px-4">Ticket / Fecha</th>
+                <th class="py-3 px-4">Pedido & Modalidad</th>
+                <th class="py-3 px-4">Cliente & Servicio</th>
+                <th class="py-3 px-4">Ruta</th>
+                <th class="py-3 px-4">Unidad / Operador</th>
+                <th class="py-3 px-4">Carta Porte / Papeleta</th>
+                <th class="py-3 px-4">Estatus</th>
+                <th class="py-3 px-4 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tickets-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL PEDIDO (CREAR / EDITAR — MESA DE CONTROL) -->
+  <div id="modal-pedido" class="fixed inset-0 bg-tfrNavyDark/70 hidden items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-xl w-full min-w-0 p-6 shadow-2xl border-t-4 border-tfrNavy space-y-4 my-8">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h2 id="pedido-modal-title" class="text-lg font-bold text-tfrNavy">Registrar Pedido — Mesa de Control</h2>
+        <button type="button" onclick="closePedidoModal()" class="text-slate-400 hover:text-tfrRed text-xl font-bold">&times;</button>
+      </div>
+
+      <form id="form-pedido" onsubmit="savePedido(event)" class="space-y-4">
+        <input type="hidden" id="p-edit-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Número de Pedido (Único)</label>
+            <input type="text" id="p-numero" readonly class="w-full min-w-0 px-3 py-2 bg-slate-100 border border-slate-300 rounded-lg font-mono font-extrabold text-tfrNavy" />
+          </div>
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Unidad Asignada *</label>
+            <input type="text" id="p-unidad" required placeholder="Ej. Tracto-14 / UPV-02" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Tipo de Orden / Modalidad *</label>
+            <select id="p-modalidad" onchange="toggleOrdenEspecial()" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="Renta mensual">Renta mensual</option>
+              <option value="Orden de servicio especial">Orden de servicio especial</option>
+            </select>
+          </div>
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Servicios / Eventos Autorizados *</label>
+            <input type="number" id="p-unidades" required min="1" value="30" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold" />
+          </div>
+        </div>
+
+        <div id="box-orden-especial" class="hidden min-w-0">
+          <label class="block text-xs font-bold text-tfrRed uppercase mb-1">Folio / Referencia Orden Especial *</label>
+          <input type="text" id="p-ref-especial" placeholder="Ej. OS-ESP-902" class="w-full min-w-0 px-3 py-2 border border-tfrRed/50 bg-red-50 rounded-lg text-sm" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Cliente *</label>
+            <input type="text" id="p-cliente" required placeholder="Nombre del cliente" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Tipo de Servicio *</label>
+            <select id="p-servicio" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="Recolección de RP o RME">Recolección de RP o RME</option>
+              <option value="Transporte de fluido">Transporte de fluido</option>
+              <option value="Transporte de carga General">Transporte de carga General</option>
+              <option value="Transporte de cemento o Barita">Transporte de cemento o Barita</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Origen *</label>
+            <input type="text" id="p-origen" required placeholder="Ej. Patio Dos Bocas" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Destino *</label>
+            <input type="text" id="p-destino" required placeholder="Ej. Pozo Samaría" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Vigencia / Periodo</label>
+            <input type="month" id="p-periodo" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Unidad de Medida</label>
+            <select id="p-medida" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="Servicio">Servicio</option>
+              <option value="Evento">Evento</option>
+              <option value="Viaje">Viaje</option>
+              <option value="Día">Día</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="min-w-0">
+          <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Notas Operativas</label>
+          <input type="text" id="p-notas" placeholder="Instrucciones especiales de carga, acceso o turno" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closePedidoModal()" class="px-4 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button type="submit" id="btn-save-pedido" class="px-5 py-2 rounded-lg text-sm font-bold bg-tfrNavy hover:bg-tfrNavyLight text-white">Guardar Pedido</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TICKET (CREAR / EDITAR — LOGÍSTICA) -->
+  <div id="modal-ticket" class="fixed inset-0 bg-tfrNavyDark/70 hidden items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full min-w-0 p-6 shadow-2xl border-t-4 border-tfrRed space-y-4 my-8">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h2 id="ticket-modal-title" class="text-lg font-bold text-tfrNavy">Registrar Ticket — Logística</h2>
+        <button type="button" onclick="closeTicketModal()" class="text-slate-400 hover:text-tfrRed text-xl font-bold">&times;</button>
+      </div>
+
+      <form id="form-ticket" onsubmit="saveTicket(event)" class="space-y-4">
+        <input type="hidden" id="t-edit-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Número de Ticket (Único)</label>
+            <div class="flex gap-1.5">
+              <input type="text" id="t-folio" readonly class="w-full min-w-0 px-3 py-2 bg-slate-100 border border-slate-300 rounded-lg font-mono font-bold text-tfrRed" />
+              <button type="button" id="btn-roll-folio" onclick="document.getElementById('t-folio').value = generateUniqueTicketFolio()" class="px-2.5 py-2 bg-tfrNavy text-white hover:bg-tfrNavyLight rounded-lg text-xs font-bold shrink-0">🎲</button>
+            </div>
+          </div>
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Pedido Asignado (Mesa de Control)</label>
+            <select id="t-pedido" onchange="applyPedidoToTicket()" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Cliente *</label>
+            <input type="text" id="t-cliente" required class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Tipo de Servicio *</label>
+            <input type="text" id="t-servicio" required class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Origen *</label>
+            <input type="text" id="t-origen" required placeholder="Lugar de carga / salida" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Destino *</label>
+            <input type="text" id="t-destino" required placeholder="Lugar de descarga / entrega" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Unidad *</label>
+            <input type="text" id="t-unidad" required class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold" />
+          </div>
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Operador *</label>
+            <input type="text" id="t-operador" required placeholder="Nombre operador" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Carta Porte o Papeleta</label>
+            <input type="text" id="t-carta" placeholder="Ej. CP-99482" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Unidad de Medida</label>
+            <select id="t-medida" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="Servicio">Servicio</option>
+              <option value="Evento">Evento</option>
+              <option value="Viaje">Viaje</option>
+              <option value="Día">Día</option>
+            </select>
+          </div>
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Estatus</label>
+            <select id="t-estatus" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="Pendiente">Pendiente</option>
+              <option value="En Ruta">En Ruta</option>
+              <option value="Completado">Completado</option>
+              <option value="Cancelado">Cancelado</option>
+            </select>
+          </div>
+          <div class="min-w-0">
+            <label class="block text-xs font-bold text-tfrNavy uppercase mb-1">Fecha</label>
+            <input type="date" id="t-fecha" required class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeTicketModal()" class="px-4 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button type="submit" id="btn-save-ticket" class="px-5 py-2 rounded-lg text-sm font-bold bg-tfrRed hover:bg-tfrRedDark text-white">Guardar Ticket</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL GESTIÓN DE USUARIOS -->
+  <div id="modal-users" class="fixed inset-0 bg-tfrNavyDark/70 hidden items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full min-w-0 p-6 shadow-2xl border-t-4 border-tfrNavy space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h2 class="text-lg font-bold text-tfrNavy">Usuarios y Contraseñas</h2>
+        <button type="button" onclick="closeUsersModal()" class="text-slate-400 hover:text-tfrRed text-xl font-bold">&times;</button>
+      </div>
+
+      <form onsubmit="addUser(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <input type="text" id="new-u-user" required placeholder="Usuario" class="px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        <input type="text" id="new-u-pass" required placeholder="Contraseña" class="px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        <select id="new-u-role" class="px-2 py-2 border border-slate-300 rounded-lg text-xs bg-white">
+          <option value="mesa_control">Mesa de Control</option>
+          <option value="logistica">Logística</option>
+        </select>
+        <input type="text" id="new-u-name" required placeholder="Nombre completo (ej. Turno A)" class="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        <button type="submit" class="px-3 py-2 bg-tfrNavy text-white rounded-lg text-xs font-bold">+ Agregar</button>
+      </form>
+
+      <div id="users-list" class="divide-y divide-slate-200 max-h-60 overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+
+  <!-- MODAL GOOGLE SHEETS -->
+  <div id="modal-sheets" class="fixed inset-0 bg-tfrNavyDark/70 hidden items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full min-w-0 p-6 shadow-2xl border-t-4 border-tfrNavy space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h2 class="text-lg font-bold text-tfrNavy">Conectar Google Sheets</h2>
+        <button type="button" onclick="closeSheetsModal()" class="text-slate-400 hover:text-tfrRed text-xl font-bold">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600">Pega la URL de tu Google Apps Script (terminada en <code>/exec</code>) para sincronizar Mesa de Control y Logística en vivo.</p>
+      <input type="url" id="sheets-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono" />
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeSheetsModal()" class="px-4 py-2 text-xs text-slate-600">Cerrar</button>
+        <button type="button" onclick="saveSheetsUrl()" class="px-4 py-2 bg-tfrNavy text-white rounded-lg text-xs font-bold">Guardar URL</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LOGO_CANDIDATES = [
+      '1000375441_2.png',
+      '1000375441.png',
+      '1000353810_2.png'
+    ];
+    let resolvedLogoSrc = LOGO_CANDIDATES[0];
+
+    const DEFAULT_USERS = [
+      { user: 'mesacontrol', pass: 'mesa2026', role: 'mesa_control', name: 'Mesa de Control TFR' },
+      { user: 'logistica', pass: 'log2026', role: 'logistica', name: 'Logística y Despacho TFR' }
+    ];
+
+    let users = JSON.parse(localStorage.getItem('tfr_sys_users') || JSON.stringify(DEFAULT_USERS));
+    let currentUser = JSON.parse(sessionStorage.getItem('tfr_sys_current_user') || 'null');
+    let pedidos = JSON.parse(localStorage.getItem('tfr_sys_pedidos') || '[]');
+    let tickets = JSON.parse(localStorage.getItem('tfr_sys_tickets') || '[]');
+    let usedPedidos = new Set(JSON.parse(localStorage.getItem('tfr_sys_used_pedidos') || '[]'));
+    let usedTickets = new Set(JSON.parse(localStorage.getItem('tfr_sys_used_tickets') || '[]'));
+    let sheetsUrl = localStorage.getItem('tfr_sys_sheets_url') || '';
+
+    function probeImage(src) {
+      return new Promise(resolve => {
+        const probe = new Image();
+        probe.onload = () => {
+          if (probe.naturalWidth > 0) resolve(src);
+          else resolve(null);
+        };
+        probe.onerror = () => resolve(null);
+        probe.src = src;
+      });
+    }
+
+    async function initLogoAssets() {
+      const tpl = document.getElementById('tfr-svg-fallback-template');
+      let found = null;
+
+      for (const candidate of LOGO_CANDIDATES) {
+        const ok = await probeImage(candidate);
+        if (ok) {
+          found = ok;
+          break;
+        }
+      }
+
+      if (found) {
+        resolvedLogoSrc = found;
+        document.querySelectorAll('img[data-tfr-logo]').forEach(img => {
+          img.src = found;
+          img.classList.remove('hidden');
+        });
+        document.querySelectorAll('[data-tfr-svg]').forEach(el => {
+          el.classList.add('hidden');
+          el.innerHTML = '';
+        });
+      } else if (tpl) {
+        document.querySelectorAll('img[data-tfr-logo]').forEach(img => img.classList.add('hidden'));
+        document.querySelectorAll('[data-tfr-svg]').forEach(el => {
+          el.classList.remove('hidden');
+          el.innerHTML = '';
+          el.appendChild(tpl.content.cloneNode(true));
+        });
+      }
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    if (pedidos.length === 0 && !localStorage.getItem('tfr_sys_demo_init')) {
+      pedidos = [
+        {
+          id: 'ped-100',
+          numero: '100',
+          unidad: 'Tracto-14',
+          modalidad: 'Renta mensual',
+          refEspecial: '',
+          unidadesAutorizadas: 30,
+          cliente: 'Pemex / Contratista',
+          servicio: 'Transporte de fluido',
+          origen: 'Patio Dos Bocas',
+          destino: 'Pozo Samaría',
+          periodo: '2026-12',
+          unidadMedida: 'Servicio',
+          notas: 'Turno diurno y nocturno programado',
+          creadoPor: 'Mesa de Control TFR'
+        },
+        {
+          id: 'ped-101',
+          numero: '101',
+          unidad: 'Cama Baja-03',
+          modalidad: 'Orden de servicio especial',
+          refEspecial: 'OS-ESP-409',
+          unidadesAutorizadas: 5,
+          cliente: 'Constructora del Golfo',
+          servicio: 'Transporte de carga General',
+          origen: 'Base Operativa Paraíso',
+          destino: 'Terminal Marítima Dos Bocas',
+          periodo: '2026-12',
+          unidadMedida: 'Evento',
+          notas: 'Movimiento especial programado',
+          creadoPor: 'Mesa de Control TFR'
+        }
+      ];
+      tickets = [
+        {
+          id: 'tkt-1',
+          folio: 'TKT-849201',
+          fecha: '2026-12-10',
+          pedido: '100',
+          modalidad: 'Renta mensual',
+          cliente: 'Pemex / Contratista',
+          servicio: 'Transporte de fluido',
+          origen: 'Patio Dos Bocas',
+          destino: 'Pozo Samaría',
+          unidad: 'Tracto-14',
+          operador: 'Lucio de la Rosa',
+          cartaPorte: 'CP-99482',
+          unidadMedida: 'Servicio',
+          estatus: 'En Ruta',
+          creadoPor: 'Logística y Despacho TFR'
+        }
+      ];
+      localStorage.setItem('tfr_sys_demo_init', '1');
+    }
+
+    function persist() {
+      pedidos.forEach(p => usedPedidos.add(String(p.numero)));
+      tickets.forEach(t => usedTickets.add(String(t.folio)));
+      localStorage.setItem('tfr_sys_users', JSON.stringify(users));
+      localStorage.setItem('tfr_sys_pedidos', JSON.stringify(pedidos));
+      localStorage.setItem('tfr_sys_tickets', JSON.stringify(tickets));
+      localStorage.setItem('tfr_sys_used_pedidos', JSON.stringify([...usedPedidos]));
+      localStorage.setItem('tfr_sys_used_tickets', JSON.stringify([...usedTickets]));
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('login-user').value.trim().toLowerCase();
+      const p = document.getElementById('login-pass').value;
+      const found = users.find(x => x.user.toLowerCase() === u && x.pass === p);
+      if (!found) {
+        const err = document.getElementById('login-error');
+        err.textContent = 'Usuario o contraseña incorrectos.';
+        err.classList.remove('hidden');
+        return;
+      }
+      currentUser = found;
+      sessionStorage.setItem('tfr_sys_current_user', JSON.stringify(found));
+      initApp();
+    }
+
+    function logout() {
+      sessionStorage.removeItem('tfr_sys_current_user');
+      currentUser = null;
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    function initApp() {
+      if (!currentUser) return;
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+
+      const isMesa = currentUser.role === 'mesa_control';
+      const badge = document.getElementById('role-badge');
+      badge.textContent = isMesa ? 'Mesa de Control' : 'Logística';
+      badge.className = isMesa
+        ? 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-white text-tfrNavy'
+        : 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-tfrRed text-white';
+
+      document.getElementById('active-user-name').textContent = currentUser.name;
+
+      document.getElementById('btn-new-pedido').classList.toggle('hidden', !isMesa);
+      document.getElementById('btn-new-ticket').classList.toggle('hidden', isMesa);
+      document.getElementById('btn-manage-users').classList.toggle('hidden', !isMesa);
+
+      switchTab(isMesa ? 'pedidos' : 'tickets');
+      renderAll();
+    }
+
+    function getNextPedidoNumber() {
+      let n = 100;
+      while (usedPedidos.has(String(n)) || pedidos.some(p => String(p.numero) === String(n))) {
+        n++;
+      }
+      return String(n);
+    }
+
+    function generateUniqueTicketFolio() {
+      let f;
+      do {
+        f = 'TKT-' + Math.floor(100000 + Math.random() * 900000);
+      } while (usedTickets.has(f) || tickets.some(t => t.folio === f));
+      return f;
+    }
+
+    function switchTab(tab) {
+      const isPed = tab === 'pedidos';
+      document.getElementById('view-pedidos').classList.toggle('hidden', !isPed);
+      document.getElementById('view-tickets').classList.toggle('hidden', isPed);
+      document.getElementById('tab-pedidos').className = isPed
+        ? 'px-4 py-2 rounded-lg text-sm font-bold bg-tfrNavy text-white shadow-sm'
+        : 'px-4 py-2 rounded-lg text-sm font-bold bg-white text-tfrNavy border border-slate-300 hover:bg-slate-50';
+      document.getElementById('tab-tickets').className = !isPed
+        ? 'px-4 py-2 rounded-lg text-sm font-bold bg-tfrNavy text-white shadow-sm'
+        : 'px-4 py-2 rounded-lg text-sm font-bold bg-white text-tfrNavy border border-slate-300 hover:bg-slate-50';
+    }
+
+    function getPedidoRoute(p) {
+      let origen = (p.origen || '').trim();
+      let destino = (p.destino || '').trim();
+      if ((!origen || !destino) && p.notas && p.notas.includes('->')) {
+        const parts = p.notas.split('->');
+        if (!origen) origen = parts[0].trim();
+        if (!destino) destino = parts[1].trim();
+      }
+      return {
+        origen: origen || 'Por definir',
+        destino: destino || 'Por definir'
+      };
+    }
+
+    function renderAll() {
+      persist();
+      const isMesa = currentUser?.role === 'mesa_control';
+
+      document.getElementById('stat-pedidos').textContent = pedidos.length;
+      document.getElementById('stat-tickets').textContent = tickets.length;
+      document.getElementById('stat-ruta').textContent = tickets.filter(t => t.estatus === 'En Ruta').length;
+      document.getElementById('stat-completados').textContent = tickets.filter(t => t.estatus === 'Completado').length;
+      document.getElementById('count-pedidos').textContent = pedidos.length;
+      document.getElementById('count-tickets').textContent = tickets.length;
+
+      document.getElementById('pedidos-grid').innerHTML = pedidos.map(p => {
+        const usadas = tickets.filter(t => String(t.pedido) === String(p.numero) && t.estatus !== 'Cancelado').length;
+        const disp = Math.max(0, Number(p.unidadesAutorizadas) - usadas);
+        const esEsp = p.modalidad === 'Orden de servicio especial';
+        const route = getPedidoRoute(p);
+        return `
+          <div class="bg-white rounded-xl border-t-4 ${esEsp ? 'border-tfrRed' : 'border-tfrNavy'} border border-slate-200 p-4 shadow-sm flex flex-col justify-between space-y-3 min-w-0">
+            <div class="space-y-2">
+              <div class="flex justify-between items-center gap-2 flex-wrap">
+                <span class="font-mono font-extrabold text-sm bg-tfrNavy/10 text-tfrNavy border border-tfrNavy/20 px-2.5 py-1 rounded-lg">Pedido #${escapeHtml(p.numero)}</span>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full ${esEsp ? 'bg-red-100 text-tfrRed font-extrabold' : 'bg-tfrNavy text-white'}">${escapeHtml(p.modalidad)}</span>
+              </div>
+              <div>
+                <h3 class="font-bold text-tfrNavyDark">${escapeHtml(p.cliente)}</h3>
+                <p class="text-xs text-slate-600">${escapeHtml(p.servicio)}</p>
+                <p class="text-xs font-bold text-slate-800 mt-1">Unidad asignada: <span class="text-tfrNavy">${escapeHtml(p.unidad)}</span></p>
+                <p class="text-xs font-semibold text-tfrNavy mt-1">Ruta: <span>${escapeHtml(route.origen)}</span> ➔ <span>${escapeHtml(route.destino)}</span></p>
+                ${esEsp && p.refEspecial ? `<p class="text-xs font-mono text-tfrRed font-bold">Ref. Orden Especial: ${escapeHtml(p.refEspecial)}</p>` : ''}
+                ${p.notas ? `<p class="text-xs text-slate-500 mt-1">${escapeHtml(p.notas)}</p>` : ''}
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="grid grid-cols-3 text-center bg-tfrSurface p-2 rounded-lg border border-slate-200 text-xs">
+                <div><div class="text-slate-500">Autoriz.</div><div class="font-bold text-tfrNavy">${escapeHtml(p.unidadesAutorizadas)}</div></div>
+                <div><div class="text-tfrRed font-semibold">Usadas</div><div class="font-bold text-tfrRed">${usadas}</div></div>
+                <div><div class="text-emerald-700 font-semibold">Dispon.</div><div class="font-bold text-emerald-700">${disp}</div></div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="printPedido('${escapeHtml(p.id)}')" class="py-1.5 rounded-lg text-xs font-bold border border-tfrNavy text-tfrNavy hover:bg-tfrNavy hover:text-white transition">
+                  📄 PDF Pedido
+                </button>
+                ${isMesa ? `
+                  <button onclick="openPedidoModal('${escapeHtml(p.id)}')" class="py-1.5 rounded-lg text-xs font-bold border border-amber-600 text-amber-700 hover:bg-amber-600 hover:text-white transition">
+                    ✏️ Editar
+                  </button>
+                ` : `
+                  <button onclick="openTicketModal('', '${escapeHtml(p.numero)}')" ${disp === 0 ? 'disabled' : ''} class="py-1.5 rounded-lg text-xs font-bold bg-tfrRed hover:bg-tfrRedDark disabled:bg-slate-300 text-white transition">
+                    + Ticket
+                  </button>
+                `}
+              </div>
+
+              ${isMesa ? `
+                <div class="flex justify-between items-center text-[11px] text-slate-400 pt-1">
+                  <span>Por: ${escapeHtml(p.creadoPor || 'Mesa de Control')}</span>
+                  <button onclick="deletePedido('${escapeHtml(p.id)}')" class="text-tfrRed hover:underline font-bold">Eliminar</button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      renderTickets();
+      updateSheetsBadge();
+    }
+
+    function renderTickets() {
+      const isMesa = currentUser?.role === 'mesa_control';
+      const q = document.getElementById('search-ticket').value.toLowerCase();
+      const est = document.getElementById('filter-estatus').value;
+
+      const filtered = tickets.filter(t => {
+        const matchText = [t.folio, t.pedido, t.cliente, t.servicio, t.origen, t.destino, t.unidad, t.operador, t.cartaPorte].join(' ').toLowerCase().includes(q);
+        const matchEst = !est || t.estatus === est;
+        return matchText && matchEst;
+      });
+
+      document.getElementById('tickets-tbody').innerHTML = filtered.map(t => `
+        <tr class="hover:bg-tfrSurface">
+          <td class="py-3 px-4"><div class="font-mono font-bold text-tfrRed">${escapeHtml(t.folio)}</div><div class="text-xs text-slate-500">${escapeHtml(t.fecha)}</div></td>
+          <td class="py-3 px-4"><div class="font-mono font-bold text-tfrNavy">#${escapeHtml(t.pedido || 'Directo')}</div><div class="text-xs text-slate-500">${escapeHtml(t.modalidad || '')}</div></td>
+          <td class="py-3 px-4"><div class="font-bold text-tfrNavyDark">${escapeHtml(t.cliente)}</div><div class="text-xs text-slate-500">${escapeHtml(t.servicio)}</div></td>
+          <td class="py-3 px-4 text-xs">${escapeHtml(t.origen)} ➔ ${escapeHtml(t.destino)}</td>
+          <td class="py-3 px-4"><div class="font-bold text-tfrNavy">${escapeHtml(t.unidad)}</div><div class="text-xs text-slate-500">${escapeHtml(t.operador)}</div></td>
+          <td class="py-3 px-4 font-mono text-xs">${escapeHtml(t.cartaPorte || 'Pendiente')}</td>
+          <td class="py-3 px-4">
+            ${!isMesa ? `
+              <select onchange="changeStatus('${escapeHtml(t.id)}', this.value)" class="px-2 py-1 rounded-full text-xs font-bold border border-tfrNavy/30 bg-white text-tfrNavy">
+                <option value="Pendiente" ${t.estatus === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
+                <option value="En Ruta" ${t.estatus === 'En Ruta' ? 'selected' : ''}>En Ruta</option>
+                <option value="Completado" ${t.estatus === 'Completado' ? 'selected' : ''}>Completado</option>
+                <option value="Cancelado" ${t.estatus === 'Cancelado' ? 'selected' : ''}>Cancelado</option>
+              </select>
+            ` : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-tfrNavy/10 text-tfrNavy">${escapeHtml(t.estatus)}</span>`}
+          </td>
+          <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+            <button onclick="printTicket('${escapeHtml(t.id)}')" class="p-1.5 hover:bg-slate-200 rounded text-xs font-bold text-tfrNavy" title="Descargar PDF">📄 PDF</button>
+            ${!isMesa ? `
+              <button onclick="openTicketModal('${escapeHtml(t.id)}')" class="p-1.5 hover:bg-amber-100 rounded text-xs font-bold text-amber-700" title="Editar">✏️</button>
+              <button onclick="deleteTicket('${escapeHtml(t.id)}')" class="p-1.5 hover:bg-red-100 rounded text-tfrRed" title="Eliminar">🗑️</button>
+            ` : ''}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleOrdenEspecial() {
+      const esEsp = document.getElementById('p-modalidad').value === 'Orden de servicio especial';
+      document.getElementById('box-orden-especial').classList.toggle('hidden', !esEsp);
+    }
+
+    function openPedidoModal(editId = '') {
+      const form = document.getElementById('form-pedido');
+      form.reset();
+      document.getElementById('p-edit-id').value = '';
+
+      if (editId) {
+        const p = pedidos.find(x => String(x.id) === String(editId));
+        if (!p) return;
+        const route = getPedidoRoute(p);
+        document.getElementById('pedido-modal-title').textContent = `Editar Pedido #${p.numero} — Mesa de Control`;
+        document.getElementById('btn-save-pedido').textContent = 'Guardar Cambios';
+        document.getElementById('p-edit-id').value = p.id;
+        document.getElementById('p-numero').value = p.numero;
+        document.getElementById('p-unidad').value = p.unidad || '';
+        document.getElementById('p-modalidad').value = p.modalidad || 'Renta mensual';
+        document.getElementById('p-unidades').value = p.unidadesAutorizadas || 1;
+        document.getElementById('p-ref-especial').value = p.refEspecial || '';
+        document.getElementById('p-cliente').value = p.cliente || '';
+        document.getElementById('p-servicio').value = p.servicio || 'Transporte de fluido';
+        document.getElementById('p-origen').value = route.origen === 'Por definir' ? '' : route.origen;
+        document.getElementById('p-destino').value = route.destino === 'Por definir' ? '' : route.destino;
+        document.getElementById('p-periodo').value = p.periodo || '';
+        document.getElementById('p-medida').value = p.unidadMedida || 'Servicio';
+        document.getElementById('p-notas').value = p.notas || '';
+      } else {
+        document.getElementById('pedido-modal-title').textContent = 'Registrar Pedido — Mesa de Control';
+        document.getElementById('btn-save-pedido').textContent = 'Guardar Pedido';
+        document.getElementById('p-numero').value = getNextPedidoNumber();
+        document.getElementById('p-unidades').value = 30;
+      }
+
+      toggleOrdenEspecial();
+      document.getElementById('modal-pedido').classList.remove('hidden');
+      document.getElementById('modal-pedido').classList.add('flex');
+    }
+
+    function closePedidoModal() {
+      document.getElementById('modal-pedido').classList.add('hidden');
+      document.getElementById('modal-pedido').classList.remove('flex');
+    }
+
+    async function savePedido(e) {
+      e.preventDefault();
+      const editId = document.getElementById('p-edit-id').value;
+      const origen = document.getElementById('p-origen').value.trim();
+      const destino = document.getElementById('p-destino').value.trim();
+      const notas = document.getElementById('p-notas').value.trim();
+      const modalidad = document.getElementById('p-modalidad').value;
+      const refEspecial = modalidad === 'Orden de servicio especial'
+        ? document.getElementById('p-ref-especial').value.trim()
+        : '';
+
+      if (editId) {
+        const idx = pedidos.findIndex(p => String(p.id) === String(editId));
+        if (idx === -1) return;
+        const original = pedidos[idx];
+        const updated = {
+          ...original,
+          unidad: document.getElementById('p-unidad').value.trim(),
+          modalidad,
+          refEspecial,
+          unidadesAutorizadas: Number(document.getElementById('p-unidades').value) || 1,
+          cliente: document.getElementById('p-cliente').value.trim(),
+          servicio: document.getElementById('p-servicio').value,
+          origen,
+          destino,
+          periodo: document.getElementById('p-periodo').value,
+          unidadMedida: document.getElementById('p-medida').value,
+          notas,
+          editadoPor: currentUser.name,
+          editadoEn: new Date().toISOString()
+        };
+        pedidos[idx] = updated;
+
+        // Propagar modalidad actualizada a tickets vinculados si aplica
+        tickets = tickets.map(t => String(t.pedido) === String(updated.numero)
+          ? { ...t, modalidad: updated.modalidad }
+          : t
+        );
+
+        closePedidoModal();
+        renderAll();
+        await pushToSheets({ action: 'updatePedido', data: updated });
+        return;
+      }
+
+      const data = {
+        id: 'ped-' + Date.now(),
+        numero: document.getElementById('p-numero').value,
+        unidad: document.getElementById('p-unidad').value.trim(),
+        modalidad,
+        refEspecial,
+        unidadesAutorizadas: Number(document.getElementById('p-unidades').value) || 1,
+        cliente: document.getElementById('p-cliente').value.trim(),
+        servicio: document.getElementById('p-servicio').value,
+        origen,
+        destino,
+        periodo: document.getElementById('p-periodo').value,
+        unidadMedida: document.getElementById('p-medida').value,
+        notas,
+        creadoPor: currentUser.name
+      };
+      pedidos.unshift(data);
+      closePedidoModal();
+      renderAll();
+      await pushToSheets({ action: 'savePedido', data });
+    }
+
+    async function deletePedido(id) {
+      if (!confirm('¿Eliminar este pedido de Mesa de Control?')) return;
+      pedidos = pedidos.filter(p => p.id !== id);
+      renderAll();
+      await pushToSheets({ action: 'deletePedido', id });
+    }
+
+    function openTicketModal(editId = '', presetPedido = '') {
+      const form = document.getElementById('form-ticket');
+      form.reset();
+      document.getElementById('t-edit-id').value = '';
+
+      const sel = document.getElementById('t-pedido');
+      sel.innerHTML = '<option value="">-- Sin pedido --</option>' +
+        pedidos.map(p => `<option value="${escapeHtml(p.numero)}">Pedido #${escapeHtml(p.numero)} - ${escapeHtml(p.unidad)} (${escapeHtml(p.modalidad)})</option>`).join('');
+
+      if (editId) {
+        const t = tickets.find(x => String(x.id) === String(editId));
+        if (!t) return;
+        document.getElementById('ticket-modal-title').textContent = `Editar Ticket ${t.folio} — Logística`;
+        document.getElementById('btn-save-ticket').textContent = 'Guardar Cambios';
+        document.getElementById('btn-roll-folio').disabled = true;
+        document.getElementById('t-edit-id').value = t.id;
+        document.getElementById('t-folio').value = t.folio;
+        sel.value = t.pedido || '';
+        document.getElementById('t-cliente').value = t.cliente || '';
+        document.getElementById('t-servicio').value = t.servicio || '';
+        document.getElementById('t-origen').value = t.origen || '';
+        document.getElementById('t-destino').value = t.destino || '';
+        document.getElementById('t-unidad').value = t.unidad || '';
+        document.getElementById('t-operador').value = t.operador || '';
+        document.getElementById('t-carta').value = t.cartaPorte || '';
+        document.getElementById('t-medida').value = t.unidadMedida || 'Servicio';
+        document.getElementById('t-estatus').value = t.estatus || 'Pendiente';
+        document.getElementById('t-fecha').value = t.fecha || new Date().toISOString().split('T')[0];
+      } else {
+        document.getElementById('ticket-modal-title').textContent = 'Registrar Ticket — Logística';
+        document.getElementById('btn-save-ticket').textContent = 'Guardar Ticket';
+        document.getElementById('btn-roll-folio').disabled = false;
+        document.getElementById('t-folio').value = generateUniqueTicketFolio();
+        document.getElementById('t-fecha').value = new Date().toISOString().split('T')[0];
+        if (presetPedido) {
+          sel.value = presetPedido;
+          applyPedidoToTicket();
+        }
+      }
+
+      document.getElementById('modal-ticket').classList.remove('hidden');
+      document.getElementById('modal-ticket').classList.add('flex');
+    }
+
+    function closeTicketModal() {
+      document.getElementById('modal-ticket').classList.add('hidden');
+      document.getElementById('modal-ticket').classList.remove('flex');
+    }
+
+    function applyPedidoToTicket() {
+      const p = pedidos.find(x => String(x.numero) === String(document.getElementById('t-pedido').value));
+      if (!p) return;
+      const route = getPedidoRoute(p);
+      document.getElementById('t-cliente').value = p.cliente;
+      document.getElementById('t-servicio').value = p.servicio;
+      document.getElementById('t-unidad').value = p.unidad;
+      document.getElementById('t-medida').value = p.unidadMedida || 'Servicio';
+      if (route.origen !== 'Por definir') document.getElementById('t-origen').value = route.origen;
+      if (route.destino !== 'Por definir') document.getElementById('t-destino').value = route.destino;
+    }
+
+    async function saveTicket(e) {
+      e.preventDefault();
+      const editId = document.getElementById('t-edit-id').value;
+      const p = pedidos.find(x => String(x.numero) === String(document.getElementById('t-pedido').value));
+
+      if (editId) {
+        const idx = tickets.findIndex(t => String(t.id) === String(editId));
+        if (idx === -1) return;
+        const original = tickets[idx];
+        const updated = {
+          ...original,
+          fecha: document.getElementById('t-fecha').value,
+          pedido: p ? p.numero : '',
+          modalidad: p ? p.modalidad : 'Directo',
+          cliente: document.getElementById('t-cliente').value.trim(),
+          servicio: document.getElementById('t-servicio').value.trim(),
+          origen: document.getElementById('t-origen').value.trim(),
+          destino: document.getElementById('t-destino').value.trim(),
+          unidad: document.getElementById('t-unidad').value.trim(),
+          operador: document.getElementById('t-operador').value.trim(),
+          cartaPorte: document.getElementById('t-carta').value.trim(),
+          unidadMedida: document.getElementById('t-medida').value,
+          estatus: document.getElementById('t-estatus').value,
+          editadoPor: currentUser.name,
+          editadoEn: new Date().toISOString()
+        };
+        tickets[idx] = updated;
+        closeTicketModal();
+        renderAll();
+        await pushToSheets({ action: 'updateTicket', data: updated });
+        return;
+      }
+
+      const data = {
+        id: 'tkt-' + Date.now(),
+        folio: document.getElementById('t-folio').value,
+        fecha: document.getElementById('t-fecha').value,
+        pedido: p ? p.numero : '',
+        modalidad: p ? p.modalidad : 'Directo',
+        cliente: document.getElementById('t-cliente').value.trim(),
+        servicio: document.getElementById('t-servicio').value.trim(),
+        origen: document.getElementById('t-origen').value.trim(),
+        destino: document.getElementById('t-destino').value.trim(),
+        unidad: document.getElementById('t-unidad').value.trim(),
+        operador: document.getElementById('t-operador').value.trim(),
+        cartaPorte: document.getElementById('t-carta').value.trim(),
+        unidadMedida: document.getElementById('t-medida').value,
+        estatus: document.getElementById('t-estatus').value,
+        creadoPor: currentUser.name
+      };
+      tickets.unshift(data);
+      closeTicketModal();
+      renderAll();
+      await pushToSheets({ action: 'saveTicket', data });
+    }
+
+    async function changeStatus(id, estatus) {
+      const t = tickets.find(x => x.id === id);
+      if (!t) return;
+      t.estatus = estatus;
+      renderAll();
+      await pushToSheets({ action: 'updateTicketStatus', id, estatus });
+    }
+
+    async function deleteTicket(id) {
+      if (!confirm('¿Eliminar este ticket?')) return;
+      tickets = tickets.filter(t => t.id !== id);
+      renderAll();
+      await pushToSheets({ action: 'deleteTicket', id });
+    }
+
+    async function downloadDirectPDF(htmlContent, filename) {
+      const wrapper = document.createElement('div');
+      wrapper.style.position = 'fixed';
+      wrapper.style.left = '-9999px';
+      wrapper.style.top = '0';
+      wrapper.style.width = '780px';
+      wrapper.style.background = '#ffffff';
+      wrapper.style.zIndex = '-1';
+      wrapper.innerHTML = htmlContent;
+      document.body.appendChild(wrapper);
+
+      const img = wrapper.querySelector('img[data-pdf-logo]');
+      const svgSlot = wrapper.querySelector('[data-pdf-svg]');
+      if (img && svgSlot) {
+        await new Promise(resolve => {
+          if (img.complete && img.naturalWidth > 0) return resolve();
+          img.onload = () => resolve();
+          img.onerror = () => {
+            img.remove();
+            const tpl = document.getElementById('tfr-svg-fallback-template');
+            if (tpl) svgSlot.appendChild(tpl.content.cloneNode(true));
+            resolve();
+          };
+          setTimeout(resolve, 600);
+        });
+      }
+
+      const target = wrapper.firstElementChild;
+
+      try {
+        if (typeof html2pdf !== 'undefined') {
+          const opt = {
+            margin: [8, 8, 8, 8],
+            filename,
+            image: { type: 'jpeg', quality: 0.95 },
+            html2canvas: { scale: 1.5, useCORS: true, allowTaint: true, logging: false },
+            jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
+          };
+          await html2pdf().set(opt).from(target).save();
+          return;
+        }
+      } catch (err) {
+        console.warn('Descarga directa bloqueada, usando respaldo de impresión:', err);
+      } finally {
+        if (wrapper.parentNode) document.body.removeChild(wrapper);
+      }
+
+      const printWin = window.open('', '_blank');
+      if (printWin) {
+        printWin.document.write(`
+          <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${escapeHtml(filename)}</title>
+          <style>body{margin:16px;font-family:Arial,sans-serif;} @media print{button{display:none;}}</style></head>
+          <body>${target.outerHTML}<script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script></body></html>
+        `);
+        printWin.document.close();
+      } else {
+        alert('Tu navegador bloqueó la descarga y la ventana de PDF. Ábrelo en Chrome o permite ventanas emergentes.');
+      }
+    }
+
+    function printPedido(id) {
+      const p = pedidos.find(x => String(x.id) === String(id));
+      if (!p) return;
+
+      const route = getPedidoRoute(p);
+      const asociados = tickets.filter(t => String(t.pedido) === String(p.numero));
+      const usadas = asociados.filter(t => t.estatus !== 'Cancelado').length;
+      const disponibles = Math.max(0, Number(p.unidadesAutorizadas) - usadas);
+
+      const filas = asociados.length > 0
+        ? asociados.map(t => `
+            <tr>
+              <td style="padding:6px; border:1px solid #cbd5e1; font-weight:bold; color:#D60000;">${escapeHtml(t.folio)}</td>
+              <td style="padding:6px; border:1px solid #cbd5e1;">${escapeHtml(t.fecha)}</td>
+              <td style="padding:6px; border:1px solid #cbd5e1;">${escapeHtml(t.origen)} ➔ ${escapeHtml(t.destino)}</td>
+              <td style="padding:6px; border:1px solid #cbd5e1;">${escapeHtml(t.unidad)}<br><span style="font-size:11px; color:#475569;">${escapeHtml(t.operador)}</span></td>
+              <td style="padding:6px; border:1px solid #cbd5e1; font-family:monospace;">${escapeHtml(t.cartaPorte || 'Pendiente')}</td>
+              <td style="padding:6px; border:1px solid #cbd5e1; font-weight:bold;">${escapeHtml(t.estatus)}</td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="6" style="padding:10px; border:1px solid #cbd5e1; text-align:center; color:#64748b;">Sin tickets registrados aún para este pedido.</td></tr>`;
+
+      const htmlContent = `
+        <div style="font-family: Arial, sans-serif; border: 2px solid #001845; padding: 22px; width: 740px; background: #ffffff; color: #000E2B;">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #D60000; padding-bottom:12px; gap:12px;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div style="width:230px; flex-shrink:0;">
+                <img data-pdf-logo src="${resolvedLogoSrc}" style="width:100%; height:auto; object-fit:contain;" />
+                <div data-pdf-svg></div>
+              </div>
+              <div>
+                <h2 style="margin:0; color:#001845; font-size:16px;">ASIGNACIÓN DE PEDIDO — MESA DE CONTROL</h2>
+                <p style="margin:2px 0 0; font-size:12px; color:#334155;">Transporte Ingeniería y Servicios TFR S.A. de C.V.</p>
+              </div>
+            </div>
+            <div style="text-align:right; flex-shrink:0;">
+              <strong style="font-size:19px; color:#001845;">PEDIDO #${escapeHtml(p.numero)}</strong>
+              <div style="font-size:12px; font-weight:bold; color:#D60000;">${escapeHtml(p.modalidad)}</div>
+            </div>
+          </div>
+
+          <table style="width:100%; border-collapse:collapse; margin-top:14px; font-size:12px;">
+            <tr>
+              <td style="padding:7px; border:1px solid #cbd5e1; width:50%;"><strong>Cliente:</strong> ${escapeHtml(p.cliente)}</td>
+              <td style="padding:7px; border:1px solid #cbd5e1; width:50%;"><strong>Servicio:</strong> ${escapeHtml(p.servicio)}</td>
+            </tr>
+            <tr>
+              <td style="padding:7px; border:1px solid #cbd5e1;"><strong>Unidad Asignada:</strong> ${escapeHtml(p.unidad)}</td>
+              <td style="padding:7px; border:1px solid #cbd5e1;"><strong>Vigencia / Periodo:</strong> ${escapeHtml(p.periodo || 'N/A')} ${p.refEspecial ? `(Ref: ${escapeHtml(p.refEspecial)})` : ''}</td>
+            </tr>
+            <tr>
+              <td style="padding:7px; border:1px solid #cbd5e1;"><strong>Origen Programado:</strong> ${escapeHtml(route.origen)}</td>
+              <td style="padding:7px; border:1px solid #cbd5e1;"><strong>Destino Programado:</strong> ${escapeHtml(route.destino)}</td>
+            </tr>
+            <tr>
+              <td colspan="2" style="padding:7px; border:1px solid #cbd5e1; background:#f8fafc;">
+                <strong>Balance (${escapeHtml(p.unidadMedida)}):</strong>
+                Autorizados: <strong>${escapeHtml(p.unidadesAutorizadas)}</strong> &nbsp;|&nbsp;
+                Utilizados: <strong style="color:#D60000;">${usadas}</strong> &nbsp;|&nbsp;
+                Disponibles: <strong style="color:#047857;">${disponibles}</strong>
+              </td>
+            </tr>
+            ${p.notas ? `<tr><td colspan="2" style="padding:7px; border:1px solid #cbd5e1;"><strong>Notas:</strong> ${escapeHtml(p.notas)}</td></tr>` : ''}
+          </table>
+
+          <h3 style="margin:16px 0 8px; font-size:13px; color:#001845; text-transform:uppercase;">Tickets Asignados al Pedido</h3>
+          <table style="width:100%; border-collapse:collapse; font-size:11px;">
+            <thead>
+              <tr style="background:#001845; color:#ffffff;">
+                <th style="padding:6px; border:1px solid #001845;">Ticket</th>
+                <th style="padding:6px; border:1px solid #001845;">Fecha</th>
+                <th style="padding:6px; border:1px solid #001845;">Origen / Destino</th>
+                <th style="padding:6px; border:1px solid #001845;">Unidad / Operador</th>
+                <th style="padding:6px; border:1px solid #001845;">Carta Porte</th>
+                <th style="padding:6px; border:1px solid #001845;">Estatus</th>
+              </tr>
+            </thead>
+            <tbody>${filas}</tbody>
+          </table>
+
+          <div style="margin-top:45px; display:flex; justify-content:space-around; text-align:center; font-size:12px;">
+            <div style="border-top:1px solid #001845; width:210px; padding-top:5px;">Autorizó Mesa de Control<br><span style="color:#64748b;">${escapeHtml(p.creadoPor || '')}</span></div>
+            <div style="border-top:1px solid #001845; width:210px; padding-top:5px;">Recibió Logística TFR</div>
+          </div>
+        </div>
+      `;
+
+      downloadDirectPDF(htmlContent, `Pedido_TFR_${p.numero}.pdf`);
+    }
+
+    function printTicket(id) {
+      const t = tickets.find(x => String(x.id) === String(id));
+      if (!t) return;
+
+      const htmlContent = `
+        <div style="font-family: Arial, sans-serif; border: 2px solid #001845; padding: 22px; width: 720px; background: #ffffff; color: #000E2B;">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #D60000; padding-bottom:10px; gap:12px;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div style="width:215px; flex-shrink:0;">
+                <img data-pdf-logo src="${resolvedLogoSrc}" style="width:100%; height:auto; object-fit:contain;" />
+                <div data-pdf-svg></div>
+              </div>
+              <div>
+                <h2 style="margin:0; color:#001845; font-size:16px;">ORDEN DE SERVICIO LOGÍSTICO</h2>
+                <p style="margin:2px 0 0; font-size:12px; color:#334155;">Pedido #${escapeHtml(t.pedido || 'N/A')} (${escapeHtml(t.modalidad)})</p>
+              </div>
+            </div>
+            <div style="text-align:right; flex-shrink:0;">
+              <strong style="font-size:18px; color:#D60000;">${escapeHtml(t.folio)}</strong>
+              <div style="font-size:12px;">${escapeHtml(t.fecha)}</div>
+            </div>
+          </div>
+          <table style="width:100%; border-collapse:collapse; margin-top:14px; font-size:13px;">
+            <tr><td style="padding:7px; border:1px solid #cbd5e1;"><strong>Cliente:</strong> ${escapeHtml(t.cliente)}</td><td style="padding:7px; border:1px solid #cbd5e1;"><strong>Servicio:</strong> ${escapeHtml(t.servicio)}</td></tr>
+            <tr><td style="padding:7px; border:1px solid #cbd5e1;"><strong>Origen:</strong> ${escapeHtml(t.origen)}</td><td style="padding:7px; border:1px solid #cbd5e1;"><strong>Destino:</strong> ${escapeHtml(t.destino)}</td></tr>
+            <tr><td style="padding:7px; border:1px solid #cbd5e1;"><strong>Unidad:</strong> ${escapeHtml(t.unidad)}</td><td style="padding:7px; border:1px solid #cbd5e1;"><strong>Operador:</strong> ${escapeHtml(t.operador)}</td></tr>
+            <tr><td style="padding:7px; border:1px solid #cbd5e1;"><strong>Carta Porte / Papeleta:</strong> ${escapeHtml(t.cartaPorte || 'Pendiente')}</td><td style="padding:7px; border:1px solid #cbd5e1;"><strong>Despachó:</strong> ${escapeHtml(t.creadoPor)}</td></tr>
+          </table>
+          <div style="margin-top:45px; display:flex; justify-content:space-around; text-align:center; font-size:12px;">
+            <div style="border-top:1px solid #001845; width:190px; padding-top:5px;">Firma Logística TFR</div>
+            <div style="border-top:1px solid #001845; width:190px; padding-top:5px;">Firma Operador</div>
+            <div style="border-top:1px solid #001845; width:190px; padding-top:5px;">Conformidad Cliente</div>
+          </div>
+        </div>
+      `;
+
+      downloadDirectPDF(htmlContent, `Ticket_TFR_${t.folio}.pdf`);
+    }
+
+    function exportCSV() {
+      const headers = ['Ticket','Fecha','Pedido','Modalidad','Cliente','Servicio','Origen','Destino','Unidad','Operador','Carta Porte','Estatus','Registrado Por'];
+      const rows = tickets.map(t => [t.folio, t.fecha, t.pedido, t.modalidad, t.cliente, t.servicio, t.origen, t.destino, t.unidad, t.operador, t.cartaPorte, t.estatus, t.creadoPor]);
+      const csv = [headers, ...rows].map(r => r.map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `Logistica_TFR_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+    }
+
+    function openUsersModal() {
+      renderUsersList();
+      document.getElementById('modal-users').classList.remove('hidden');
+      document.getElementById('modal-users').classList.add('flex');
+    }
+
+    function closeUsersModal() {
+      document.getElementById('modal-users').classList.add('hidden');
+      document.getElementById('modal-users').classList.remove('flex');
+    }
+
+    function renderUsersList() {
+      document.getElementById('users-list').innerHTML = users.map((u, i) => `
+        <div class="py-2 flex justify-between items-center gap-2">
+          <div>
+            <strong>${escapeHtml(u.name)}</strong> (<code>${escapeHtml(u.user)}</code> / <code>${escapeHtml(u.pass)}</code>)
+            <span class="ml-1 px-2 py-0.5 rounded bg-slate-100 text-[10px] font-bold uppercase">${u.role === 'mesa_control' ? 'Mesa Control' : 'Logística'}</span>
+          </div>
+          ${i > 1 ? `<button onclick="removeUser(${i})" class="text-tfrRed font-bold">Eliminar</button>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function addUser(e) {
+      e.preventDefault();
+      users.push({
+        user: document.getElementById('new-u-user').value.trim(),
+        pass: document.getElementById('new-u-pass').value.trim(),
+        role: document.getElementById('new-u-role').value,
+        name: document.getElementById('new-u-name').value.trim()
+      });
+      persist();
+      renderUsersList();
+      e.target.reset();
+    }
+
+    function removeUser(idx) {
+      users.splice(idx, 1);
+      persist();
+      renderUsersList();
+    }
+
+    function openSheetsModal() {
+      document.getElementById('sheets-url-input').value = sheetsUrl;
+      document.getElementById('modal-sheets').classList.remove('hidden');
+      document.getElementById('modal-sheets').classList.add('flex');
+    }
+
+    function closeSheetsModal() {
+      document.getElementById('modal-sheets').classList.add('hidden');
+      document.getElementById('modal-sheets').classList.remove('flex');
+    }
+
+    function saveSheetsUrl() {
+      sheetsUrl = document.getElementById('sheets-url-input').value.trim();
+      localStorage.setItem('tfr_sys_sheets_url', sheetsUrl);
+      closeSheetsModal();
+      updateSheetsBadge();
+      if (sheetsUrl) syncFromSheets();
+    }
+
+    function updateSheetsBadge() {
+      const connected = Boolean(sheetsUrl);
+      document.getElementById('status-dot').className = connected ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+      document.getElementById('status-text').textContent = connected ? 'Sheets Conectado' : 'Conectar Sheets';
+      document.getElementById('btn-sync').classList.toggle('hidden', !connected);
+    }
+
+    async function pushToSheets(payload) {
+      if (!sheetsUrl) return;
+      try {
+        await fetch(sheetsUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      } catch (e) { console.error(e); }
+    }
+
+    async function syncFromSheets() {
+      if (!sheetsUrl) return;
+      try {
+        const res = await fetch(sheetsUrl);
+        const json = await res.json();
+        if (json.status === 'ok') {
+          pedidos = json.pedidos || [];
+          tickets = json.tickets || [];
+          renderAll();
+        }
+      } catch (e) {
+        alert('Error al sincronizar con Google Sheets.');
+      }
+    }
+
+    initLogoAssets();
+    if (currentUser) initApp();
+  </script>
+</body>
+</html>
